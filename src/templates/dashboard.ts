@@ -5,6 +5,7 @@ interface DashboardParams {
   userEmail: string;
   aliasListHtml: string;
   keyListHtml: string;
+  settingsHtml: string;
 }
 
 export const dashboardPage = (p: DashboardParams): string => `<!DOCTYPE html>
@@ -42,6 +43,11 @@ export const dashboardPage = (p: DashboardParams): string => `<!DOCTYPE html>
         <button class="btn btn-primary" type="submit">Create Alias</button>
       </form>
       <div id="aliasList">${p.aliasListHtml}</div>
+    </div>
+
+    <div class="section">
+      <h2>Settings</h2>
+      <div id="settingsPanel">${p.settingsHtml}</div>
     </div>
 
     <div class="section">

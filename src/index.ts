@@ -15,6 +15,8 @@ import { keyList } from "./templates/keys";
 import { toAliasResponse } from "./utils/format";
 import * as apiKeys from "./db/api-keys";
 import * as aliasSvc from "./services/aliases";
+import * as userSettings from "./db/settings";
+import { settingsPanel } from "./templates/settings";
 
 interface Branding {
   serviceName: string;
@@ -73,14 +75,18 @@ export function createApp() {
   app.get("/dashboard", async (req, res) => {
     if (!req.session.userId) return res.redirect("/");
 
-    const aliases = await aliasSvc.listForUser(req.session.userEmail!);
-    const keys = await apiKeys.listApiKeys(req.session.userId!);
+    const [aliases, keys, settings] = await Promise.all([
+      aliasSvc.listForUser(req.session.userEmail!),
+      apiKeys.listApiKeys(req.session.userId!),
+      userSettings.getSettings(req.session.userId!),
+    ]);
 
     const html = dashboardPage({
       serviceName: branding.serviceName,
       userEmail: req.session.userEmail!,
       aliasListHtml: aliasList(aliases.map(toAliasResponse)),
       keyListHtml: keyList(keys),
+      settingsHtml: settingsPanel({ ...settings, username: req.session.username! }),
     });
 
     res.type("html").send(html);

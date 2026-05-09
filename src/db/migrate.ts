@@ -12,5 +12,14 @@ export const migrate = async () => {
     );
   }
 
+  await pool.execute(`
+    CREATE TABLE IF NOT EXISTS incowgnito_settings (
+      user_id VARCHAR(32) NOT NULL PRIMARY KEY,
+      use_username_prefix TINYINT(1) NOT NULL DEFAULT 0,
+      alias_format VARCHAR(20) NOT NULL DEFAULT 'random',
+      FOREIGN KEY (user_id) REFERENCES incowgnito_users(id) ON DELETE CASCADE
+    ) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci
+  `);
+
   console.log("Database tables verified");
 };

@@ -8,12 +8,15 @@ import {
   generateState,
   generateId,
   generateApiKey,
-  generateLocalPart,
+  buildAliasLocalPart,
   hashApiKey,
 } from "../utils/crypto";
 import * as aliasSvc from "../services/aliases";
+import * as userSettings from "../db/settings";
+import type { AliasFormat } from "../db/settings";
 import { aliasList } from "../templates/aliases";
 import { keyList, newKeyDisplay } from "../templates/keys";
+import { settingsPanel } from "../templates/settings";
 import { toAliasResponse } from "../utils/format";
 
 const router = Router();
@@ -59,6 +62,7 @@ router.get("/callback", async (req: Request, res: Response) => {
 
     req.session.userId = user.id;
     req.session.userEmail = user.email;
+    req.session.username = user.username;
 
     res.redirect("/dashboard");
   } catch (err) {
@@ -152,7 +156,12 @@ router.post(
   requireSession,
   async (req: Request, res: Response) => {
     const customLocalPart = (req.body.local_part as string)?.trim();
-    const localPart = customLocalPart || generateLocalPart();
+    let localPart = customLocalPart;
+    if (!localPart) {
+      const settings = await userSettings.getSettings(req.session.userId!);
+      const prefix = settings.use_username_prefix ? req.session.username : undefined;
+      localPart = buildAliasLocalPart(settings.alias_format, prefix);
+    }
     const address = `${localPart}@${config.relay.domain}`;
 
     try {
@@ -203,5 +212,31 @@ router.delete(
     }
   }
 );
+
+// --- User settings ---
+
+router.get("/settings", requireSession, async (req: Request, res: Response) => {
+  const settings = await userSettings.getSettings(req.session.userId!);
+  const html = settingsPanel({ ...settings, username: req.session.username! });
+  htmlResponse(res, html);
+});
+
+router.post("/settings", requireSession, async (req: Request, res: Response) => {
+  const useUsernamePrefix = req.body.use_username_prefix === "on";
+  const rawFormat = req.body.alias_format as string;
+  const aliasFormat: AliasFormat = rawFormat === "words" ? "words" : "random";
+
+  await userSettings.upsertSettings(req.session.userId!, {
+    use_username_prefix: useUsernamePrefix,
+    alias_format: aliasFormat,
+  });
+
+  const html = settingsPanel({
+    use_username_prefix: useUsernamePrefix,
+    alias_format: aliasFormat,
+    username: req.session.username!,
+  });
+  htmlResponse(res, html, "Settings saved");
+});
 
 export default router;

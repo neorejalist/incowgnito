@@ -3,7 +3,8 @@ import type { Request, Response } from "express";
 import { authenticate } from "../middleware/authenticate";
 import * as mailcow from "../services/mailcow";
 import * as aliasService from "../services/aliases";
-import { generateLocalPart } from "../utils/crypto";
+import * as userSettings from "../db/settings";
+import { buildAliasLocalPart } from "../utils/crypto";
 import { toAliasResponse } from "../utils/format";
 import { config } from "../config";
 
@@ -18,7 +19,12 @@ router.get("/", async (req: Request, res: Response) => {
 
 router.post("/", async (req: Request, res: Response) => {
   const customLocalPart = (req.body.local_part as string)?.trim();
-  const localPart = customLocalPart || generateLocalPart();
+  let localPart = customLocalPart;
+  if (!localPart) {
+    const settings = await userSettings.getSettings(req.user!.id);
+    const prefix = settings.use_username_prefix ? req.user!.username : undefined;
+    localPart = buildAliasLocalPart(settings.alias_format, prefix);
+  }
   const address = `${localPart}@${config.relay.domain}`;
 
   try {
