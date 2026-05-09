@@ -5,6 +5,10 @@ vi.mock("../services/mailcow");
 vi.mock("../services/aliases");
 vi.mock("../db/users");
 vi.mock("../db/api-keys");
+vi.mock("../db/settings", () => ({
+  getSettings: vi.fn().mockResolvedValue({ use_username_prefix: false, alias_format: "random" }),
+  upsertSettings: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("../utils/crypto");
 vi.mock("../config", () => ({
   config: {

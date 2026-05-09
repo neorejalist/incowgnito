@@ -2,12 +2,18 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { Request, Response, NextFunction } from "express";
 
 vi.mock("../middleware/authenticate", () => ({
-  authenticate: (_req: Request, _res: Response, next: NextFunction) => next(),
+  authenticate: (_req: Request, _res: Response, next: NextFunction) => {
+    (_req as any).user = { id: "user-1", email: "user@example.com", username: "testuser" };
+    next();
+  },
 }));
 
 vi.mock("../services/mailcow");
 vi.mock("../services/aliases");
 vi.mock("../utils/crypto");
+vi.mock("../db/settings", () => ({
+  getSettings: vi.fn().mockResolvedValue({ use_username_prefix: false, alias_format: "random" }),
+}));
 vi.mock("../config", () => ({
   config: {
     mailcow: { host: "mail.test", apiKey: "k", oauthClientId: "c", oauthClientSecret: "s" },
@@ -20,11 +26,11 @@ vi.mock("../config", () => ({
 import router from "./aliases";
 import * as mailcow from "../services/mailcow";
 import * as aliasService from "../services/aliases";
-import { generateLocalPart } from "../utils/crypto";
+import { buildAliasLocalPart } from "../utils/crypto";
 
 const mockMailcow = vi.mocked(mailcow);
 const mockAliasService = vi.mocked(aliasService);
-const mockGenerateLocalPart = vi.mocked(generateLocalPart);
+const mockBuildAliasLocalPart = vi.mocked(buildAliasLocalPart);
 
 const SAMPLE_ALIAS = {
   id: 10,
@@ -99,7 +105,7 @@ describe("GET /", () => {
 
 describe("POST /", () => {
   it("creates alias with auto-generated local part", async () => {
-    mockGenerateLocalPart.mockReturnValue("deadbeef12345678");
+    mockBuildAliasLocalPart.mockReturnValue("deadbeef12345678");
     mockMailcow.createAlias.mockResolvedValue({ id: 10 });
     mockAliasService.getById.mockResolvedValue(SAMPLE_ALIAS);
 
@@ -140,7 +146,7 @@ describe("POST /", () => {
   });
 
   it("returns 502 when alias created but cannot be retrieved", async () => {
-    mockGenerateLocalPart.mockReturnValue("deadbeef12345678");
+    mockBuildAliasLocalPart.mockReturnValue("deadbeef12345678");
     mockMailcow.createAlias.mockResolvedValue({ id: 10 });
     mockAliasService.getById.mockResolvedValue(null);
 

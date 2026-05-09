@@ -36,9 +36,9 @@ export const listApiKeys = async (
 
 export const findByHash = async (
   keyHash: string
-): Promise<(ApiKey & { email: string }) | null> => {
+): Promise<(ApiKey & { email: string; username: string }) | null> => {
   const [rows] = await pool.execute<RowDataPacket[]>(
-    `SELECT k.*, u.email
+    `SELECT k.*, u.email, u.username
      FROM incowgnito_api_keys k
      JOIN incowgnito_users u ON k.user_id = u.id
      WHERE k.key_hash = ?`,
@@ -52,7 +52,7 @@ export const findByHash = async (
     [(rows[0] as ApiKey).id]
   );
 
-  return rows[0] as ApiKey & { email: string };
+  return rows[0] as ApiKey & { email: string; username: string };
 };
 
 export const deleteApiKey = async (

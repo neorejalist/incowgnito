@@ -41,6 +41,7 @@ describe("authenticate middleware", () => {
       created_at: "2025-01-01",
       last_used_at: null,
       email: "user@example.com",
+      username: "testuser",
     });
 
     const req = createMockReq("Bearer valid-token");
@@ -50,7 +51,7 @@ describe("authenticate middleware", () => {
 
     expect(mockHashApiKey).toHaveBeenCalledWith("valid-token");
     expect(mockFindByHash).toHaveBeenCalledWith("hashed-token");
-    expect(req.user).toEqual({ id: "user-1", email: "user@example.com" });
+    expect(req.user).toEqual({ id: "user-1", email: "user@example.com", username: "testuser" });
     expect(next).toHaveBeenCalled();
   });
 
