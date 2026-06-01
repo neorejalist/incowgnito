@@ -161,7 +161,19 @@ cat > "data/conf/nginx/incowgnito.conf" <<NGINX
 server {
     listen 80;
     server_name ${APP_DOMAIN};
-    return 301 https://\$host\$request_uri;
+
+    # Serve ACME HTTP-01 challenges from mailcow's webroot before redirecting,
+    # otherwise this vhost hijacks the challenge for ${APP_DOMAIN} and breaks
+    # Let's Encrypt issuance/renewal of the shared mailcow cert.
+    root /web;
+    location ^~ /.well-known/acme-challenge/ {
+        allow all;
+        default_type "text/plain";
+    }
+
+    location / {
+        return 301 https://\$host\$request_uri;
+    }
 }
 
 server {
@@ -172,8 +184,13 @@ server {
     ssl_certificate     /etc/ssl/mail/cert.pem;
     ssl_certificate_key /etc/ssl/mail/key.pem;
 
+    # Resolve the upstream at request time so nginx loads even when the
+    # container is down (no "host not found in upstream" crash-loop on reload).
+    resolver 127.0.0.11 valid=30s;
+    set \$relay_upstream incowgnito;
+
     location / {
-        proxy_pass         http://incowgnito:3000;
+        proxy_pass         http://\$relay_upstream:3000;
         proxy_http_version 1.1;
         proxy_set_header   Host              \$host;
         proxy_set_header   X-Real-IP         \$remote_addr;
